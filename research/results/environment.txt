@@ -1,0 +1,20 @@
+Ubuntu 22.04.5 LTS x86_64 5.15.0-186-generic
+3.11.7 GCC 11.2.0
+PteraSoftware 5.2.0 pterasoftware/__init__.py
+model name	: Intel(R) Core(TM) i9-14900K
+32 logical threads MemTotal:       131560288 kB
+name, memory.total [MiB]
+NVIDIA GeForce RTX 4090, 49140 MiB
+NVIDIA GeForce RTX 4090, 49140 MiB
+
+DISPLAY None
+NUMBA_NUM_THREADS 1
+MKL_NUM_THREADS 1
+OMP_NUM_THREADS 1
+OPENBLAS_NUM_THREADS 1
+MPLBACKEND Agg
+PYVISTA_OFF_SCREEN true
+VTK_DEFAULT_OPENGL_WINDOW vtkOSOpenGLRenderWindow
+MUJOCO_GL osmesa
+kernel thread ceiling 1
+{'user_api': 'blas', 'internal_api': 'openblas', 'num_threads': 1, 'prefix': 'libscipy_openblas', 'version': '0.3.31.188.0', 'threading_layer': 'pthreads', 'architecture': 'Haswell'}

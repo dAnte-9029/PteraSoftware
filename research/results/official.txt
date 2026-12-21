@@ -1,0 +1,9 @@
+original d68fa2287cb765e76fb56cac99487750551c176bb6f137e6c50cb94176f76c4a
+active dc06ab227ef5f8667228e4cb03c713052f696f1181b16054495ee0938a4b1724
+matched 97
+last invocation hits 97
+Simulated Lift RMS: 0.0889 N
+Experimental Lift RMS: 0.0717 N
+Lift RMS Absolute Percent Error: 24.0%
+Lift Mean Absolute Error: 0.0268 N
+resolved True 2 4 6 0.0034048348655090228 179 6

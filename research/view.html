@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A0 · 翼拍与尾迹</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1929;color:#e7f4ff;font:16px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:2vw}
+h1{font-size:clamp(23px,4vw,34px);margin:0}small,p{color:#b5cbe1}p{margin:6px 0}section{background:#10243b;border:1px solid #264563;border-radius:12px;padding:14px;margin:12px 0}
+canvas{width:100%;display:block}#view{height:44vh;min-height:285px;touch-action:none;cursor:grab}#line{height:205px;cursor:crosshair}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}input{flex:1;accent-color:#53d5c2}button{background:#245271;color:white;border:none;border-radius:7px;padding:8px 14px;cursor:pointer}
+b{color:#62ebcf}em{color:#ffc375;font-style:normal}output{font:15px monospace;color:#80dfd2}#val{font-variant-numeric:tabular-nums}
+</style><main>
+<small>PTERASOFTWARE &nbsp; / &nbsp; v5.2.0 &nbsp; / &nbsp; A0</small>
+<h1>刚性翼的第二个翼拍</h1>
+<p>自由尾迹 · 每侧 3 × 6 面元 · 40 间隔 / 拍 · 3.3 Hz · 2.9 m/s · Joukowski</p>
+<section>
+<div class="row"><b>翼面与尾迹</b><small>拖动旋转 · 滚轮缩放 · 几何轴，长度单位 m</small><button id="reset">复位</button><button id="focus">近看机翼</button></div>
+<canvas id="view"></canvas>
+<div class="row"><button id="play">播放</button><input type="range" id="phase" min="0" max="40" value="10" aria-label="翼拍相位"><output id="pct"></output></div>
+<p id="val"></p>
+</section>
+<section><div class="row"><b>自由尾迹</b><em>实验重建（整周期投影）</em><span style="color:#a9b6f5">规定尾迹</span><small>点击曲线选相位</small></div>
+<canvas id="line"></canvas></section>
+<small>画面逐帧取自实际求解时刻。尾迹线表示涡环边界，不编码强度。播放慢放，循环时回到第二拍起点。实验仅有 [0, 1) 数据。原始投影与修订投影的对照见配套报告。</small>
+</main><script>
+const [frames,F,P,E]=DATASET;
+const el=id=>document.getElementById(id),v=el('view'),l=el('line'),s=el('phase');
+let yaw=-.77,pitch=.64,zoom=1,center=.68,drag=null,timer=null;
+function init(canvas){
+ const w=canvas.clientWidth,h=canvas.clientHeight,r=devicePixelRatio||1;
+ canvas.width=w*r;canvas.height=h*r;
+ let g=canvas.getContext('2d');g.scale(r,r);g.lineJoin='round';g.font='13px system-ui';return [g,w,h]
+}
+function stroke(g,pts,col,width=1,fill=null){
+ g.beginPath();for(const [x,y] of pts)g.lineTo(x,y);g.lineWidth=width;g.strokeStyle=col;
+ if(fill){g.closePath();g.fillStyle=fill;g.fill()}g.stroke()
+}
+function render(){
+ let i=+s.value,[g,w,h]=init(v),c=Math.cos(yaw),a=Math.sin(yaw),b=Math.sin(pitch),d=Math.cos(pitch);
+ const scale=Math.min(w/2.12,h/1.08)*zoom;
+ function proj([x,y,z]){x-=center;return [w/2+scale*(x*c-y*a),h/2+scale*((x*a+y*c)*b-z*d)]}
+ let m=frames[i].map(pair=>pair.map(grid=>grid.map(row=>row.map(p=>proj(p.map(t=>t/1e6))))));
+ for(const [,wake] of m){
+  for(const row of wake)stroke(g,row,'#5aa8ec80',.9)
+  for(let j=0;j<wake[0].length;j++)stroke(g,wake.map(r=>r[j]),'#7db5f5bb')
+ }
+ for(const [mesh] of m)for(let r=1;r<mesh.length;r++)for(let j=1;j<mesh[0].length;j++)
+ stroke(g,[mesh[r-1][j-1],mesh[r-1][j],mesh[r][j],mesh[r][j-1]],'#b6fff3',1,'#189e91');
+ let origin=proj([center,0,0]);
+ for(const [j,col] of ['#ff9579','#7de5a7','#9cbcff'].entries()){
+ let pt=[center,0,0];pt[j]+=36/scale;let p=proj(pt).map((u,k)=>u-origin[k]+[54,h-54][k]);
+ stroke(g,[[54,h-54],p],col,2);g.fillStyle=col;g.fillText('XYZ'[j],p[0]+2,p[1]-3)}
+ el('pct').value=(i*2.5).toFixed(1)+' %';
+ el('val').textContent='t = '+((1+i/40)/3.3).toFixed(4)+' s　升力 '+F[i].toFixed(5)+' N　右侧翼尖 z = '+(frames[i][0][0][0].at(-1)[2]/1e6).toFixed(4)+' m';
+ let [q,W,H]=init(l),X=t=>48+t*(W-68),Y=y=>H/2-8-y*(H-51)/.32;
+ q.fillStyle='#aac5de';q.fillText('N',8,15);
+ for(let y of [-.1,0,.1]){stroke(q,[[X(0),Y(y)],[X(1),Y(y)]],'#39516a');q.fillText(y.toFixed(1),10,Y(y)+4)}
+ for(let t of [0,.25,.5,.75,1])q.fillText(t*100+'%',X(t)-12,H-6);
+ for(let [arr,n,col,width] of [[P,40,'#a9b6f5',1.7],[E,100,'#ffc375',2.4],[F,40,'#62ebcf',2.5]])
+ stroke(q,arr.map((z,j)=>[X(j/n),Y(z)]),col,width)
+ stroke(q,[[X(i/40),10],[X(i/40),H-24]],'#e7f4ff99');q.beginPath();q.arc(X(i/40),Y(F[i]),5,0,2*Math.PI);q.fillStyle='#62ebcf';q.fill()
+}
+v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]};
+v.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.009;pitch+=(e.clientY-drag[1])*.009;drag=[e.clientX,e.clientY];render()}};
+v.onlostpointercapture=()=>drag=null;
+v.onwheel=e=>{e.preventDefault();zoom=Math.min(15,Math.max(.25,zoom*Math.exp(-e.deltaY*.001)));render()};
+el('reset').onclick=()=>{yaw=-.77;pitch=.64;zoom=1;center=.68;render()};
+el('focus').onclick=()=>{center=.045;zoom=3;yaw=-1.19;pitch=.35;render()};
+function stop(){clearInterval(timer);timer=null;el('play').textContent='播放'}
+el('play').onclick=()=>{if(timer)return stop();el('play').textContent='暂停';timer=setInterval(()=>{s.value=(+s.value+1)%41;render()},85)};
+s.oninput=()=>{stop();render()};l.onclick=e=>{stop();s.value=Math.round(40*(e.offsetX-48)/(l.clientWidth-68));render()};
+onresize=render;render()
+</script></html>
