@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>翼面检查台 · A1</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f6fa;
+      color: #162d44;
+      font:
+        14px system-ui,
+        "Microsoft Yahei",
+        sans-serif;
+    }
+    header,
+    nav,
+    .row,
+    footer {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 17px 3%;
+      background: #102940;
+      color: white;
+      letter-spacing: 1px;
+    }
+    header b {
+      font-size: 18px;
+    }
+    header span {
+      margin-left: auto;
+      color: #acced9;
+    }
+    i {
+      background: #18b69b;
+      padding: 4px 9px;
+      border-radius: 4px;
+      font-style: normal;
+      font-weight: bold;
+    }
+    main {
+      margin: 2vh 3%;
+      border: 1px solid #d6e2ee;
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    nav,
+    footer {
+      padding: 14px 20px;
+    }
+    nav {
+      border-bottom: 1px solid #dce6ec;
+    }
+    button,
+    select {
+      font: inherit;
+      padding: 7px 13px;
+      background: white;
+      border: 1px solid #cedce6;
+      border-radius: 6px;
+      color: #24425c;
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: #00977d;
+    }
+    button.primary {
+      background: #126c68;
+      color: white;
+      border-color: #126c68;
+      min-width: 82px;
+    }
+    input {
+      accent-color: #097d76;
+      vertical-align: middle;
+    }
+    #scene {
+      display: block;
+      width: 100%;
+      height: clamp(360px, 55vh, 840px);
+      touch-action: none;
+      cursor: grab;
+    }
+    section {
+      position: relative;
+      background: radial-gradient(ellipse, #fff, #edf3f8);
+    }
+    #tag,
+    #hint {
+      position: absolute;
+      pointer-events: none;
+      left: 20px;
+      top: 16px;
+      color: #496377;
+      line-height: 1.8;
+    }
+    #hint {
+      top: auto;
+      bottom: 14px;
+      font-size: 12px;
+    }
+    #chart {
+      height: 57px;
+      width: 100%;
+      display: block;
+    }
+    #scrub {
+      width: 100%;
+      margin: 0;
+    }
+    #read {
+      font: 600 15px monospace;
+      min-width: 176px;
+    }
+    footer {
+      border-top: 1px solid #dce6ec;
+      color: #3d566b;
+    }
+    #stats {
+      display: flex;
+      gap: 32px;
+      flex-wrap: wrap;
+      margin: 16px 4%;
+      color: #577084;
+      font-size: 13px;
+    }
+    strong {
+      display: block;
+      font-size: 18px;
+      color: #143754;
+      margin-top: 4px;
+    }
+    label {
+      white-space: nowrap;
+    }
+    #note {
+      font-size: 13px;
+      margin: 12px 4%;
+      color: #85510e;
+    }
+    small {
+      color: #678;
+    }
+  </style>
+  <header>
+    <i id="label"></i><b>主翼结构检查台</b><span>STRUCTURES　/　01</span>
+  </header>
+  <main>
+    <nav>
+      <select id="kind">
+        <option>机构运动 · 刚性</option>
+        <option>固定根 · 法向静载</option>
+      </select>
+      <select id="gain">
+        <option value="1">变形 ×1</option>
+        <option value="5">变形 ×5</option>
+        <option value="10">变形 ×10</option>
+      </select>
+      <button id="iso">轴测</button><button id="topview">俯视</button
+      ><button id="front">前视</button><button id="side">侧视</button
+      ><button id="reset">复位</button>
+      <small>拖动旋转　滚轮缩放　Shift 拖动平移</small>
+    </nav>
+    <section>
+      <canvas id="scene"></canvas>
+      <div id="tag"></div>
+      <div id="hint">
+        ● 深蓝 主梁　● 蓝 翼肋　<span style="color: #06845d">● 斜撑</span
+        >　<span style="color: #d57018">● 胶接</span>　■ 双根
+      </div>
+    </section>
+    <footer id="layers"></footer>
+    <footer>
+      <button id="play" class="primary">▶ 播放</button
+      ><select id="speed">
+        <option value=".25">0.25 拍/s</option>
+        <option value="1">1 拍/s</option>
+        <option value="5">5 拍/s</option>
+      </select>
+      <div style="flex: 1; min-width: 170px">
+        <canvas id="chart"></canvas
+        ><input id="scrub" type="range" min="0" max="720" value="0" />
+      </div>
+      <div id="read"></div>
+    </footer>
+  </main>
+  <div id="stats"></div>
+  <div id="note"></div>
+  <script>
+    const D = __DATA__,
+      c = D.c,
+      s = D.s,
+      $ = (id) => document.getElementById(id),
+      pi = Math.PI,
+      mm = (v) => (v * 1000).toFixed(1),
+      L = c.edge.at(-1)[0],
+      rad = 180 / pi;
+    $("label").textContent = c.label;
+    s.hz
+      .slice(0, 6)
+      .forEach((v, i) =>
+        $("kind").add(
+          new Option("振型 " + (i + 1) + "  ·  " + v.toFixed(2) + " Hz"),
+        ),
+      );
+    [
+      "蒙皮",
+      "有限元网格",
+      "节点",
+      "安装与传动",
+      "尺寸",
+      "刚性轮廓",
+      "气动参考网格",
+      "仅右侧",
+    ].forEach((k, i) =>
+      $("layers").insertAdjacentHTML(
+        "beforeend",
+        '<label><input id="l' +
+          i +
+          '" type="checkbox" ' +
+          ([0, 2, 3, 4, 5].includes(i) ? "checked" : "") +
+          ">" +
+          k +
+          "</label>",
+      ),
+    );
+    const on = (i) => $("l" + i).checked;
+    $("stats").innerHTML = [
+      ["单翼面积", s.area.toFixed(4) + " m²"],
+      ["单翼预算", mm(s.mass) + " g"],
+      ["名义展长", mm(2 * (c.root + c.gap + L)) + " mm"],
+      ["节点 / 膜片", s.nodes + " / " + s.tri],
+      ["六杆长度 · mm", s.lengths.map((v) => Math.round(v * 1000)).join(" · ")],
+    ]
+      .map(([l, v]) => "<div>" + l + "<strong>" + v + "</strong></div>")
+      .join("");
+    let az,
+      el,
+      zoom,
+      dx,
+      dy,
+      run = false,
+      q = 0,
+      last = 0;
+    function view(a = -0.24, e = 0.89) {
+      az = a;
+      el = e;
+      zoom = 1;
+      dx = dy = 0;
+      draw();
+    }
+    $("iso").onclick = () => view();
+    $("front").onclick = () => view(0, 0);
+    $("side").onclick = () => view(pi / 2, 0);
+    $("topview").onclick = () => view(0, pi / 2);
+    const cv = $("scene");
+    cv.onpointerdown = (e) => cv.setPointerCapture(e.pointerId);
+    cv.onpointermove = (e) => {
+      if (!cv.hasPointerCapture(e.pointerId)) return;
+      if (e.shiftKey) {
+        dx += e.movementX;
+        dy += e.movementY;
+      } else {
+        az += e.movementX * 0.008;
+        el = Math.max(-pi / 2, Math.min(pi / 2, el + e.movementY * 0.008));
+      }
+      draw();
+    };
+    cv.onwheel = (e) => {
+      e.preventDefault();
+      zoom = Math.min(18, Math.max(0.25, zoom * Math.exp(-e.deltaY * 0.001)));
+      draw();
+    };
+    function canvas(o) {
+      let w = o.clientWidth,
+        h = o.clientHeight,
+        r = devicePixelRatio;
+      if (o.width != Math.round(w * r) || o.height != Math.round(h * r)) {
+        o.width = Math.round(w * r);
+        o.height = Math.round(h * r);
+      }
+      let g = o.getContext("2d");
+      g.setTransform(r, 0, 0, r, 0, 0);
+      g.clearRect(0, 0, w, h);
+      return [g, w, h];
+    }
+    function draw() {
+      const [g, w, h] = canvas(cv),
+        k = $("kind").selectedIndex,
+        j = Math.round(q),
+        b = k ? 0 : D.b[j],
+        amp = +$("gain").value,
+        u = Math.sin((j * pi) / 360),
+        sb = Math.sin(b),
+        cb = Math.cos(b),
+        ci = Math.cos(c.incidence),
+        si = Math.sin(c.incidence);
+
+      const span = c.root + c.gap + L,
+        S =
+          zoom *
+          Math.min(
+            w / (span * (on(7) ? 1.35 : 2.32)),
+            h / ((k ? 0.75 : 1.2) * span),
+          ),
+        C = Math.cos(az),
+        A = Math.sin(az),
+        B = Math.cos(el),
+        E = Math.sin(el);
+      function project([x, y, z], origin = false) {
+        let a = x * C + y * A;
+        return [
+          S * (y * C - x * A) +
+            (origin ? 0 : w / 2 + dx - (on(7) ? 0.5 * span * C * S : 0)),
+          S * (z * B - a * E) +
+            (origin
+              ? 0
+              : h * 0.49 +
+                dy -
+                S * (0.11 * L * E + (on(7) ? 0.5 * span * A * E : 0))),
+        ];
+      }
+      function line(a, b, color, l = 1) {
+        g.strokeStyle = color;
+        g.lineWidth = l;
+        g.beginPath();
+        g.moveTo(...a);
+        g.lineTo(...b);
+        g.stroke();
+      }
+      function dot(p, col, r, sq = false) {
+        g.fillStyle = col;
+        g.beginPath();
+        if (sq) g.rect(p[0] - r, p[1] - r, 2 * r, 2 * r);
+        else g.arc(...p, r, 0, 2 * pi);
+        g.fill();
+        g.strokeStyle = "white";
+        g.lineWidth = 1;
+        g.stroke();
+      }
+      function txt(p, t, color = "#274662") {
+        g.font = "600 12px system-ui";
+        g.fillStyle = color;
+        g.fillText(t, ...p);
+      }
+      const mode = k > 1 ? D.modes.map((a) => a[k - 2]) : [],
+        norm = Math.max(...mode.map(Math.abs), 1e-18);
+      for (const side of on(7) ? [1] : [-1, 1]) {
+        function xyz([x, y, z]) {
+          let a = x + c.gap,
+            d = y * si + z * ci;
+          return project([
+            -y * ci + z * si,
+            side * (c.root + a * cb + d * sb),
+            -a * sb + d * cb,
+          ]);
+        }
+        const base = D.x.map((p) => xyz(p)),
+          Z = D.x.map((_, i) =>
+            k === 0 ? 0 : k === 1 ? D.static[i] : (0.01 * u * mode[i]) / norm,
+          );
+        const P = D.x.map(([x, y, z], i) =>
+          xyz([
+            x + (k ? D.plane[i][0] : 0),
+            y + (k ? D.plane[i][1] : 0),
+            amp * Z[i],
+          ]),
+        );
+        const edge = [
+          [0, 0, 0],
+          ...c.edge.map((p) => [...p, 0]),
+          [0, 0, 0],
+        ].map((p) => xyz(p));
+
+        if (on(0) || on(1))
+          for (const [i, j, l] of D.tr) {
+            g.beginPath();
+            g.moveTo(...P[i]);
+            g.lineTo(...P[j]);
+            g.lineTo(...P[l]);
+            g.closePath();
+            let t = (Z[i] + Z[j] + Z[l]) / 0.03;
+            if (on(0)) {
+              g.fillStyle = k
+                ? "hsl(" +
+                  (185 + Math.sign(t) * Math.min(1, Math.abs(t)) * 145) +
+                  " 64% 77%)"
+                : "#c6e4eb";
+              g.fill();
+              g.strokeStyle = g.fillStyle;
+              g.lineWidth = 0.6;
+              g.stroke();
+            }
+            if (on(1)) {
+              g.strokeStyle = "#41637980";
+              g.lineWidth = 0.65;
+              g.stroke();
+            }
+          }
+        if (on(5) && k) {
+          g.setLineDash([5, 4]);
+          D.edges.forEach(([i, j]) =>
+            line(base[i], base[j], "#586b8290", 1.25),
+          );
+          g.setLineDash([]);
+        }
+        if (!k)
+          edge.slice(1).forEach((p, i) => line(edge[i], p, "#7198a8", 1.3));
+        if (on(6)) {
+          let a = D.panel.map((p) => xyz(p));
+          for (let f of D.faces)
+            f.forEach((i, j) => line(a[i], a[f[(j + 1) % 4]], "#985ab699"));
+        }
+        D.edges.forEach(([i, j], l) => {
+          let m = Math.min(2, D.groups[l]);
+          line(
+            P[i],
+            P[j],
+            ["#102e4a", "#009568", "#2562ac"][m],
+            Math.max([3, 2.6, 2][m], S * c.section[m][0]),
+          );
+        });
+        if (on(2)) D.joints.forEach((i) => dot(P[i], "#e68624", 4));
+        let hub = project([0, side * c.root, 0]);
+        if (on(3)) {
+          const [px,py,pz]=D.pin[k?0:j]; let pin=project([px,side*py,pz]);
+          let center = project([0, side * c.pin, 0]);
+          line(center, pin, "#dd713b", 4);
+          line(pin, hub, "#516178", 3);
+          dot(pin, "#e57a2e", 3);
+          line(hub, P[D.roots[1]], "#455267", 4);
+          dot(hub, "#0f2436", 4);
+          D.roots.forEach((i) => dot(P[i], "#172d48", 5, true));
+        }
+        if (on(4)) {
+          let a = xyz([0, -0.065 * L, 0]),
+            d = xyz([L, -0.065 * L, 0]);
+          line(a, d, "#688297");
+          [a, d].forEach((p) =>
+            line([p[0], p[1] - 4], [p[0], p[1] + 4], "#688297"),
+          );
+          txt([(a[0] + d[0]) / 2 - 30, (a[1] + d[1]) / 2 - 7], mm(L) + " mm");
+          if (side === 1)
+            c.ribs.forEach(([x]) => {
+              let p = xyz([x, 0, 0]);
+              txt([p[0] + 3, p[1] + 16], String(Math.round(x * 1000)));
+            });
+        }
+      }
+      let o = [w - 78, 68];
+      [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ].forEach((e, i) => {
+        let p = project(e, true).map((x, j) => o[j] + (x * 34) / S),
+          col = ["#ca5e39", "#048974", "#337ac4"][i];
+        line(o, p, col, 2);
+        txt([p[0] + 3, p[1] - 2], "XYZ"[i], col);
+      });
+      $("tag").innerHTML =
+        [
+          "S0　机构几何推算 · 机体 FRD",
+          "S3　静载 −1 g · 峰值 " + mm(s.peak) + " mm",
+          "S3　模态归一化 · 峰值 10 mm",
+        ][Math.min(2, k)] +
+        (k ? "　×" + amp : "") +
+        "<br>" +
+        (k
+          ? "虚线为未变形参考 · 色彩表示法向位移"
+          : "相位零点暂取中位上扑 · 尺寸单位 mm");
+      $("note").textContent = k
+        ? "线性化预测，材料与预张力未标定。振型播放速度独立于固有频率。紫色气动网格仅示参考位置。"
+        : "几何重建 · 非飞行实测。机构线表示轴心连接，杆径设有最小显示宽度。";
+      $("read").textContent =
+        k === 1
+          ? "固定翼根"
+          : (j / 2).toFixed(1) +
+            "°  /  " +
+            (k
+              ? (u * 10).toFixed(1) + " mm"
+              : (b * rad).toFixed(2) +
+                "° " +
+                (j === 180 || j === 540
+                  ? "换向"
+                  : j < 180 || j > 540
+                    ? "上扑"
+                    : "下扑"));
+      $("scrub").value = j;
+      const [ctx, W, H] = canvas($("chart"));
+      ctx.beginPath();
+      D.b.forEach((b, i) =>
+        ctx.lineTo(
+          (i * W) / 720,
+          H / 2 -
+            (k === 1
+              ? 0
+              : k
+                ? Math.sin((i * pi) / 360)
+                : b / Math.max(0.01, D.b[180])) *
+              H *
+              0.4,
+        ),
+      );
+      ctx.strokeStyle = "#088579";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#e37c3b";
+      ctx.fillRect((j * W) / 720, 0, 2, H);
+    }
+    function stop() {
+      run = false;
+      $("play").textContent = "▶ 播放";
+    }
+    function tick(t) {
+      if (!run) return;
+      q = (q + Math.min(80, t - last) * 0.72 * Number($("speed").value)) % 720;
+      last = t;
+      draw();
+      requestAnimationFrame(tick);
+    }
+    $("play").onclick = () => {
+      if (run) return stop();
+      run = true;
+      last = performance.now();
+      $("play").textContent = "Ⅱ 暂停";
+      requestAnimationFrame(tick);
+    };
+    $("scrub").oninput = (e) => {
+      stop();
+      q = +e.target.value;
+      draw();
+    };
+    document.onchange = () => draw();
+    function change() {
+      stop();
+      let k = $("kind").selectedIndex;
+      q = k > 1 ? 180 : 0;
+      $("play").disabled = $("scrub").disabled = k === 1;
+      $("gain").disabled = !k;
+      draw();
+    }
+    $("kind").onchange = change;
+    $("reset").onclick = () => {
+      $("kind").selectedIndex = 0;
+      $("gain").value = 1;
+      view();
+      change();
+    };
+    window.onresize = draw;
+    view();
+    change();
+  </script>
+</html>
