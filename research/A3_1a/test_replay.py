@@ -86,7 +86,7 @@ if __name__ == "__main__":
 
 
 def pipeline():
-    from run import run, budget
+    from run import run
     from transfer import stencil
     import tempfile
 
@@ -121,7 +121,7 @@ def pipeline():
                 z[key + str(i) + str(first)] = val
     for case in range(2):
         with tempfile.TemporaryDirectory() as d:
-            run(c, z, case, Path(d), time.monotonic(), lambda _: dict())
+            run(c, z, case, Path(d), time.monotonic())
 
 
 if __name__ == "__main__":

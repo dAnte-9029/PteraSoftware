@@ -11,7 +11,7 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1 \
 
 ## 输入与执行
 
-run.py 需要调用方在本目录的 private/retry 下提供 config.json。工作目录是仓库根。通过已授权的 CPU 调度入口执行 `.venv-a0/bin/python -B research/A3_1a/run.py`。仅用于具备 Linux 包温度读数的环境。运行日志和两个编号输出目录须不存在。两例串行，程序限制嵌套线程，逐步检查温度、内存与负载。异常直接退出，预分配数组只以 steps.csv 中完整行对应的帧为准。
+run.py 需要调用方在本目录的 private/003 下提供 config.json。工作目录是仓库根。通过已授权的 CPU 调度入口执行 `.venv-a0/bin/python -B research/A3_1a/run.py`。每次尝试使用全新目录，入口中的 OUT 与配置目录须一致。运行日志和两个编号输出目录须不存在。两例串行，程序限制嵌套线程，由调度器管理资源，逐步记录线程数和耗时，保留总墙时限制。异常直接退出，预分配数组只以 steps.csv 中完整行对应的帧为准。
 
 * input 为相对路径，sha256 为输入摘要。采用 A2_5/read.py 的双翼周期包，step 与 q 含闭合端点，P、V 已在 G 系排好展列，X、tr 给出未变形半翼三角网。原点固定，G 向后、右、上，全部使用 SI。
 * frequency 为频率，period 为每周期间隔数，nc、ns 为单翼弦展面元数，beats 依次给出冷启动与首步采用材料速度的周期数。flow 为恒定三维来流，rho、nu 为密度与运动黏度，threads 为每进程 Numba 上限。标准弦取双翼材料面积除以两倍半展。

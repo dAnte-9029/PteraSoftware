@@ -4,7 +4,7 @@ from pathlib import Path
 import os, json, csv, hashlib, time, traceback, datetime
 
 BASE = Path(__file__).resolve().parent
-OUT = BASE / "private" / "retry"
+OUT = BASE / "private" / "003"
 if __name__ == "__main__":
     cfg = json.loads((OUT / "config.json").read_text())
     for t in ("OPENBLAS", "MKL", "OMP", "BLIS", "NUMEXPR"):
@@ -22,36 +22,10 @@ def stamp():
 
 
 def budget(start):
-    zone = next(
-        p.parent
-        for p in Path("/sys/class/thermal").glob("thermal_zone*/type")
-        if p.read_text().strip() == "x86_pkg_temp"
-    )
-    since = time.monotonic()
-    while True:
-        now = time.monotonic()
-        if now - start > 43140 or now - since > 600:
-            raise TimeoutError("time or persistent pressure")
-        temp = float((zone / "temp").read_text()) / 1000
-        mem = (
-            float(
-                Path("/proc/meminfo").read_text().split("MemAvailable:")[1].split()[0]
-            )
-            / 2**20
-        )
-        load = os.getloadavg()[0]
-        if temp < 92 and mem > 12 and load < 26:
-            numba.set_num_threads(
-                1 if temp >= 82 or load > 16 else min(3, numba.config.NUMBA_NUM_THREADS)
-            )
-            return dict(
-                temp=temp,
-                mem=mem,
-                load=load,
-                threads=numba.get_num_threads(),
-                pause=now - since,
-            )
-        time.sleep(1)
+    elapsed = time.monotonic() - start
+    if elapsed > 43140:
+        raise TimeoutError("replay wall time")
+    return dict(threads=numba.get_num_threads(), elapsed=elapsed)
 
 
 def inputs(c):
