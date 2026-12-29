@@ -1,0 +1,5 @@
+.local/
+__pycache__/
+!motion.json
+!summary.json
+!checks.json
